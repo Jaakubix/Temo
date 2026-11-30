@@ -28,4 +28,15 @@ interface TmdbApiService {
         @Query("include_adult") includeAdult: Boolean = false,
         @Query("page") page: Int = 1
     ): MovieSearchResponseDto
+
+    /**
+     * Popularne filmy — używane przez Movie Shaker do losowania.
+     * Różne [page] dają różne zestawy (łatwy „random” bez osobnego endpointu).
+     */
+    @GET("movie/popular")
+    suspend fun getPopularMovies(
+        @Query("api_key") apiKey: String,
+        @Query("language") language: String = "pl-PL",
+        @Query("page") page: Int = 1
+    ): MovieSearchResponseDto
 }

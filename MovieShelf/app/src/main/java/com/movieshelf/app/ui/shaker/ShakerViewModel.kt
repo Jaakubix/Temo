@@ -1,35 +1,95 @@
 package com.movieshelf.app.ui.shaker
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.movieshelf.app.data.model.ShelfMovie
+import com.movieshelf.app.data.model.Movie
+import com.movieshelf.app.data.repository.MovieRepository
 import com.movieshelf.app.data.repository.ShelfRepository
+import com.movieshelf.app.network.ApiResult
+import com.movieshelf.app.sensors.ShakeDetector
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/** Stan UI Shakera — wynik losowania z TMDb */
+sealed class ShakerUiState {
+    data object Idle : ShakerUiState()
+    data object Loading : ShakerUiState()
+    data class Success(val movie: Movie) : ShakerUiState()
+    data class Error(val message: String) : ShakerUiState()
+    data object NoConnection : ShakerUiState()
+}
+
+/**
+ * Movie Shaker — losowy film z TMDb + akcelerometr + dodanie na półkę.
+ */
 class ShakerViewModel(
+    application: Application,
+    private val movieRepository: MovieRepository,
     private val shelfRepository: ShelfRepository
-) : ViewModel() {
+) : AndroidViewModel(application) {
 
-    private val _picked = MutableStateFlow<ShelfMovie?>(null)
-    val picked: StateFlow<ShelfMovie?> = _picked.asStateFlow()
+    private val _uiState = MutableStateFlow<ShakerUiState>(ShakerUiState.Idle)
+    val uiState: StateFlow<ShakerUiState> = _uiState.asStateFlow()
 
-    private val _emptyWatchlist = MutableStateFlow(false)
-    val emptyWatchlist: StateFlow<Boolean> = _emptyWatchlist.asStateFlow()
+    private val _addedToShelf = MutableStateFlow(false)
+    val addedToShelf: StateFlow<Boolean> = _addedToShelf.asStateFlow()
 
-    /** Losuje film z lokalnej listy „Do obejrzenia” (działa offline) */
+    /** Po dodaniu — nawigacja do szczegółów (opcjonalnie) */
+    private val _addedMovieId = MutableSharedFlow<Long>(extraBufferCapacity = 1)
+    val addedMovieId: SharedFlow<Long> = _addedMovieId.asSharedFlow()
+
+    private val _shakeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val shakeEvents: SharedFlow<Unit> = _shakeEvents.asSharedFlow()
+
+    private val shakeDetector = ShakeDetector(application) {
+        viewModelScope.launch {
+            _shakeEvents.emit(Unit)
+            shake()
+        }
+    }
+
+    val accelerometerAvailable: Boolean
+        get() = shakeDetector.isAvailable
+
+    fun startListening() {
+        shakeDetector.start()
+    }
+
+    fun stopListening() {
+        shakeDetector.stop()
+    }
+
+    /** Losuje film z API TMDb */
     fun shake() {
         viewModelScope.launch {
-            val list = shelfRepository.getWatchlist()
-            if (list.isEmpty()) {
-                _picked.value = null
-                _emptyWatchlist.value = true
-            } else {
-                _emptyWatchlist.value = false
-                _picked.value = list.random()
+            _addedToShelf.value = false
+            _uiState.value = ShakerUiState.Loading
+            when (val result = movieRepository.getRandomMovie()) {
+                is ApiResult.Success -> _uiState.value = ShakerUiState.Success(result.data)
+                is ApiResult.Error -> _uiState.value = ShakerUiState.Error(result.message)
+                ApiResult.NoConnection -> _uiState.value = ShakerUiState.NoConnection
             }
         }
+    }
+
+    /** Zapisuje aktualnie wylosowany film do Room (Do obejrzenia) */
+    fun addPickedToShelf() {
+        val movie = (_uiState.value as? ShakerUiState.Success)?.movie ?: return
+        viewModelScope.launch {
+            val id = shelfRepository.addFromTmdb(movie)
+            _addedToShelf.value = true
+            _addedMovieId.emit(id)
+        }
+    }
+
+    override fun onCleared() {
+        shakeDetector.stop()
+        super.onCleared()
     }
 }

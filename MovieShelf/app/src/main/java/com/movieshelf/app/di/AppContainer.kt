@@ -6,6 +6,7 @@ import com.movieshelf.app.data.repository.AuthRepository
 import com.movieshelf.app.data.repository.MovieRepository
 import com.movieshelf.app.data.repository.ShelfRepository
 import com.movieshelf.app.network.NetworkMonitor
+import com.movieshelf.app.sensors.LocationProvider
 
 /**
  * Prosty kontener zależności (bez Hilt).
@@ -34,5 +35,9 @@ class AppContainer(context: Context) {
 
     val authRepository: AuthRepository by lazy {
         AuthRepository()
+    }
+
+    val locationProvider: LocationProvider by lazy {
+        LocationProvider(appContext)
     }
 }

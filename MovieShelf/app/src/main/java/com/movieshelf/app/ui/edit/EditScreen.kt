@@ -1,5 +1,8 @@
 package com.movieshelf.app.ui.edit
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -44,6 +48,7 @@ import com.movieshelf.app.ui.components.ScreenTitle
 import com.movieshelf.app.ui.theme.MsAmber
 import com.movieshelf.app.ui.theme.MsBg
 import com.movieshelf.app.ui.theme.MsBgElevated
+import com.movieshelf.app.ui.theme.MsDanger
 import com.movieshelf.app.ui.theme.MsInk
 import com.movieshelf.app.ui.theme.MsInkSoft
 import com.movieshelf.app.ui.theme.MsLine
@@ -64,6 +69,7 @@ fun EditScreen(
     val movie by viewModel.movie.collectAsState()
     val saved by viewModel.saved.collectAsState()
     val deleted by viewModel.deleted.collectAsState()
+    val gpsState by viewModel.gpsState.collectAsState()
 
     LaunchedEffect(saved) { if (saved) onSaved() }
     LaunchedEffect(deleted) { if (deleted) onDeleted() }
@@ -99,9 +105,50 @@ fun EditScreen(
     var lng by remember(m.id) { mutableStateOf(m.locationLng) }
     var gpsHint by remember(m.id) {
         mutableStateOf(
-            if (m.locationLat != null) "Współrzędne zapisane lokalnie"
-            else "Użyj GPS, żeby zapisać miejsce oglądania."
+            when {
+                m.locationLat != null && m.locationLng != null ->
+                    "%.5f °N, %.5f °E".format(m.locationLat, m.locationLng)
+                else -> "Użyj GPS, żeby zapisać miejsce oglądania."
+            }
         )
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            viewModel.fetchGps()
+        } else {
+            viewModel.onPermissionDenied()
+        }
+    }
+
+    // GPS: sukces/błąd aktualizuje pola; brak uprawnień → dialog systemowy
+    LaunchedEffect(gpsState) {
+        when (val state = gpsState) {
+            is GpsUiState.Success -> {
+                lat = state.lat
+                lng = state.lng
+                gpsHint = "%.5f °N, %.5f °E".format(state.lat, state.lng)
+                if (placeLabel.isBlank() && !state.label.isNullOrBlank()) {
+                    placeLabel = state.label
+                }
+            }
+            is GpsUiState.Error -> {
+                gpsHint = state.message
+            }
+            is GpsUiState.NeedsPermission -> {
+                permissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
+                )
+            }
+            else -> Unit
+        }
     }
 
     Column(
@@ -206,26 +253,33 @@ fun EditScreen(
                     color = MsInk
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(text = gpsHint, fontFamily = Outfit, fontSize = 12.sp, color = MsInkSoft)
+                Text(
+                    text = gpsHint,
+                    fontFamily = Outfit,
+                    fontSize = 12.sp,
+                    color = if (gpsState is GpsUiState.Error) MsDanger else MsInkSoft
+                )
             }
-            Text(
-                text = "Pobierz GPS",
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MsInk)
-                    .clickable {
-                        // Placeholder współrzędnych — prawdziwy GPS w etapie sensorów
-                        lat = 54.352
-                        lng = 18.646
-                        gpsHint = "54.352 °N, 18.646 °E"
-                        if (placeLabel.isBlank()) placeLabel = "Kino Helios · Gdańsk"
-                    }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                color = MsBgElevated,
-                fontFamily = Outfit,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp
-            )
+            if (gpsState is GpsUiState.Loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(28.dp),
+                    color = MsTeal,
+                    strokeWidth = 3.dp
+                )
+            } else {
+                Text(
+                    text = "Pobierz GPS",
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MsInk)
+                        .clickable { viewModel.fetchGps() }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    color = MsBgElevated,
+                    fontFamily = Outfit,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(14.dp))

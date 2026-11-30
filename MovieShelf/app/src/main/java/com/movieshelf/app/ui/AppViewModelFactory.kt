@@ -11,7 +11,7 @@ import com.movieshelf.app.ui.shaker.ShakerViewModel
 import com.movieshelf.app.ui.shelf.ShelfViewModel
 
 /**
- * Fabryka ViewModeli — wstrzykuje repozytoria z [AppContainer].
+ * Fabryka ViewModeli — wstrzykuje repozytoria i sensory z [AppContainer].
  */
 class AppViewModelFactory(
     private val app: MovieShelfApplication,
@@ -35,10 +35,10 @@ class AppViewModelFactory(
                 DetailViewModel(movieId, c.shelfRepository) as T
 
             modelClass.isAssignableFrom(EditViewModel::class.java) ->
-                EditViewModel(movieId, c.shelfRepository) as T
+                EditViewModel(movieId, c.shelfRepository, c.locationProvider) as T
 
             modelClass.isAssignableFrom(ShakerViewModel::class.java) ->
-                ShakerViewModel(c.shelfRepository) as T
+                ShakerViewModel(app, c.movieRepository, c.shelfRepository) as T
 
             else -> error("Nieznany ViewModel: ${modelClass.name}")
         }

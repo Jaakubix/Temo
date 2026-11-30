@@ -31,57 +31,80 @@ class MovieRepository(
             return ApiResult.Success(emptyList())
         }
 
-        // Brak klucza API — czytelny błąd zamiast 401 z TMDb
-        if (BuildConfig.TMDB_API_KEY.isBlank()) {
-            return ApiResult.Error(
-                message = "Brak klucza TMDB_API_KEY w local.properties."
-            )
-        }
-
-        // Offline — nie wołamy sieci w ogóle
-        if (!networkMonitor.isOnline()) {
-            return ApiResult.NoConnection
-        }
-
-        return try {
+        return safeApiCall {
             val response = api.searchMovies(
-                apiKey = BuildConfig.TMDB_API_KEY,
+                apiKey = requireApiKey(),
                 query = trimmed,
                 page = page
             )
-            // Mapujemy listę DTO na modele domenowe
-            val movies = response.results.map { it.toMovie() }
-            ApiResult.Success(movies)
-        } catch (e: HttpException) {
-            // Błąd HTTP (4xx / 5xx) — komunikat zależny od kodu
-            ApiResult.Error(
-                message = mapHttpError(e.code()),
-                code = e.code(),
-                cause = e
+            response.results.map { it.toMovie() }
+        }
+    }
+
+    /**
+     * Losowy film z TMDb (losowa strona popularnych + losowy wynik).
+     * Używane przez Movie Shaker.
+     */
+    suspend fun getRandomMovie(): ApiResult<Movie> {
+        return safeApiCall {
+            // TMDb popular: zwykle ~500 stron; bierzemy 1–50 żeby uniknąć pustych
+            val page = (1..50).random()
+            val response = api.getPopularMovies(
+                apiKey = requireApiKey(),
+                page = page
             )
+            val movies = response.results.map { it.toMovie() }
+            movies.randomOrNull()
+                ?: error("Brak filmów na stronie $page.")
+        }
+    }
+
+    private fun requireApiKey(): String {
+        val key = BuildConfig.TMDB_API_KEY
+        if (key.isBlank()) {
+            error("Brak klucza TMDB_API_KEY w local.properties.")
+        }
+        return key
+    }
+
+    /**
+     * Wspólna obsługa: klucz, offline, HTTP, timeout itd.
+     * Dla błędów klucza / pustej listy mapujemy czytelny komunikat.
+     */
+    private suspend fun <T> safeApiCall(block: suspend () -> T): ApiResult<T> {
+        if (BuildConfig.TMDB_API_KEY.isBlank()) {
+            return ApiResult.Error(message = "Brak klucza TMDB_API_KEY w local.properties.")
+        }
+        if (!networkMonitor.isOnline()) {
+            return ApiResult.NoConnection
+        }
+        return try {
+            ApiResult.Success(block())
+        } catch (e: HttpException) {
+            ApiResult.Error(message = mapHttpError(e.code()), code = e.code(), cause = e)
         } catch (e: SocketTimeoutException) {
             ApiResult.Error(
                 message = "Przekroczono czas oczekiwania na odpowiedź serwera.",
                 cause = e
             )
         } catch (e: UnknownHostException) {
-            // DNS / host niedostępny — traktujemy jak brak sieci
             ApiResult.NoConnection
         } catch (e: IOException) {
-            // Inne problemy I/O (np. zerwane połączenie w trakcie requestu)
             ApiResult.Error(
                 message = "Problem z połączeniem sieciowym. Spróbuj ponownie.",
                 cause = e
             )
+        } catch (e: IllegalStateException) {
+            // requireApiKey / pusta strona
+            ApiResult.Error(message = e.message ?: "Nie udało się pobrać filmu.")
         } catch (e: Exception) {
             ApiResult.Error(
-                message = "Nie udało się pobrać wyników. Spróbuj ponownie.",
+                message = e.message ?: "Nie udało się pobrać wyników. Spróbuj ponownie.",
                 cause = e
             )
         }
     }
 
-    /** Proste, przyjazne komunikaty zamiast surowych kodów HTTP */
     private fun mapHttpError(code: Int): String = when (code) {
         401 -> "Nieprawidłowy klucz API TMDb (401)."
         404 -> "Nie znaleziono zasobu (404)."

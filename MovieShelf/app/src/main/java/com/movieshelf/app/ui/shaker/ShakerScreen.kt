@@ -22,8 +22,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -36,19 +39,25 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.movieshelf.app.data.model.Movie
 import com.movieshelf.app.ui.components.BottomTab
 import com.movieshelf.app.ui.components.BrandLabel
 import com.movieshelf.app.ui.components.MovieShelfBottomBar
+import com.movieshelf.app.ui.components.MsGhostButton
 import com.movieshelf.app.ui.components.MsPrimaryButton
 import com.movieshelf.app.ui.components.MsTextButton
-import com.movieshelf.app.ui.components.ShelfPoster
+import com.movieshelf.app.ui.components.PosterPlaceholder
 import com.movieshelf.app.ui.theme.MsAmber
 import com.movieshelf.app.ui.theme.MsBg
 import com.movieshelf.app.ui.theme.MsBgElevated
+import com.movieshelf.app.ui.theme.MsDanger
 import com.movieshelf.app.ui.theme.MsInk
 import com.movieshelf.app.ui.theme.MsInkSoft
 import com.movieshelf.app.ui.theme.MsLine
@@ -57,19 +66,33 @@ import com.movieshelf.app.ui.theme.Outfit
 import com.movieshelf.app.ui.theme.SpaceGrotesk
 import kotlinx.coroutines.launch
 
-/** Movie Shaker — losuje z lokalnej watchlisty (Room), działa offline */
+/**
+ * Movie Shaker — akcelerometr + losowy film z TMDb + dodanie na półkę.
+ */
 @Composable
 fun ShakerScreen(
     viewModel: ShakerViewModel,
     onBack: () -> Unit,
     onOpenShelf: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenDetail: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val picked by viewModel.picked.collectAsState()
-    val empty by viewModel.emptyWatchlist.collectAsState()
+    val uiState by viewModel.uiState.collectAsState()
+    val addedToShelf by viewModel.addedToShelf.collectAsState()
     val shakeOffset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
+
+    DisposableEffect(Unit) {
+        viewModel.startListening()
+        onDispose { viewModel.stopListening() }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.addedMovieId.collect { id ->
+            onOpenDetail(id)
+        }
+    }
 
     val pulse = rememberInfiniteTransition(label = "orbPulse")
     val pulseScale by pulse.animateFloat(
@@ -79,13 +102,23 @@ fun ShakerScreen(
         label = "pulseScale"
     )
 
-    fun runShake() {
+    fun playShakeAnimation() {
         scope.launch {
             repeat(4) { i ->
                 shakeOffset.animateTo(if (i % 2 == 0) -10f else 10f, tween(60))
             }
             shakeOffset.animateTo(0f, tween(60))
-            viewModel.shake()
+        }
+    }
+
+    fun runShake() {
+        playShakeAnimation()
+        viewModel.shake()
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.shakeEvents.collect {
+            playShakeAnimation()
         }
     }
 
@@ -122,7 +155,11 @@ fun ShakerScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Potrząśnij telefonem — wylosujemy film z listy „Do obejrzenia”.",
+                text = if (viewModel.accelerometerAvailable) {
+                    "Potrząśnij telefonem — wylosujemy film z TMDb."
+                } else {
+                    "Brak akcelerometru — użyj przycisku lub tapnij orb."
+                },
                 fontFamily = Outfit,
                 fontSize = 14.sp,
                 color = MsInkSoft,
@@ -152,7 +189,7 @@ fun ShakerScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "lub tapnij orb, żeby zasymulować shake",
+                text = "lub tapnij orb / przycisk, żeby wylosować",
                 fontFamily = Outfit,
                 fontSize = 12.sp,
                 color = MsInkSoft
@@ -160,47 +197,63 @@ fun ShakerScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            if (empty) {
-                Text(
-                    text = "Brak filmów „Do obejrzenia”. Dodaj coś na półkę.",
-                    fontFamily = Outfit,
-                    color = MsInkSoft,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-            }
+            when (val state = uiState) {
+                ShakerUiState.Idle -> Unit
 
-            picked?.let { movie ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MsBgElevated, RoundedCornerShape(18.dp))
-                        .border(1.dp, MsLine, RoundedCornerShape(18.dp))
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ShelfPoster(movie = movie, width = 44.dp, height = 62.dp)
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
+                ShakerUiState.Loading -> {
+                    CircularProgressIndicator(color = MsAmber)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Losuję film z TMDb…",
+                        fontFamily = Outfit,
+                        color = MsInkSoft,
+                        fontSize = 13.sp
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
+
+                is ShakerUiState.Success -> {
+                    PickedMovieCard(movie = state.movie)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    if (addedToShelf) {
                         Text(
-                            text = "NA DZIŚ WIECZÓR",
+                            text = "Dodano do półki",
                             fontFamily = Outfit,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp,
-                            letterSpacing = 0.8.sp,
-                            color = MsTeal
+                            color = MsTeal,
+                            fontSize = 13.sp
                         )
-                        Text(
-                            text = movie.title,
-                            fontFamily = SpaceGrotesk,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 16.sp,
-                            color = MsInk
+                    } else {
+                        MsGhostButton(
+                            text = "Dodaj do półki",
+                            onClick = viewModel::addPickedToShelf,
+                            modifier = Modifier.fillMaxWidth(0.85f)
                         )
                     }
+                    Spacer(modifier = Modifier.height(14.dp))
                 }
-                Spacer(modifier = Modifier.height(14.dp))
+
+                is ShakerUiState.Error -> {
+                    Text(
+                        text = state.message,
+                        fontFamily = Outfit,
+                        color = MsDanger,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
+
+                ShakerUiState.NoConnection -> {
+                    Text(
+                        text = "Brak połączenia — Shaker potrzebuje internetu do TMDb.",
+                        fontFamily = Outfit,
+                        color = MsInkSoft,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
             }
 
             MsPrimaryButton(
@@ -217,5 +270,61 @@ fun ShakerScreen(
             onAdd = onOpenSearch,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
+    }
+}
+
+@Composable
+private fun PickedMovieCard(movie: Movie) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MsBgElevated, RoundedCornerShape(18.dp))
+            .border(1.dp, MsLine, RoundedCornerShape(18.dp))
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val url = movie.posterUrl()
+        if (url != null) {
+            AsyncImage(
+                model = url,
+                contentDescription = movie.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .width(44.dp)
+                    .height(62.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MsLine)
+            )
+        } else {
+            PosterPlaceholder(styleIndex = movie.tmdbId % 6, width = 44.dp, height = 62.dp)
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "NA DZIŚ WIECZÓR",
+                fontFamily = Outfit,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 11.sp,
+                letterSpacing = 0.8.sp,
+                color = MsTeal
+            )
+            Text(
+                text = movie.title,
+                fontFamily = SpaceGrotesk,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                color = MsInk,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            movie.year?.let { year ->
+                Text(
+                    text = year,
+                    fontFamily = Outfit,
+                    fontSize = 13.sp,
+                    color = MsInkSoft
+                )
+            }
+        }
     }
 }

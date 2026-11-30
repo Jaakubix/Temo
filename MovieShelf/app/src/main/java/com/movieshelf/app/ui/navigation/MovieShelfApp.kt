@@ -3,9 +3,7 @@ package com.movieshelf.app.ui.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -26,41 +24,20 @@ import com.movieshelf.app.ui.shelf.ShelfViewModel
 
 /**
  * Host nawigacji + bramka Firebase Auth.
- * Po zalogowaniu półka korzysta z Room (offline).
+ * Nawigacja w [NavViewModel] — nie ginie przy obrocie emulatora.
  */
 @Composable
 fun MovieShelfApp(modifier: Modifier = Modifier) {
     val app = LocalContext.current.applicationContext as MovieShelfApplication
     val authFactory = remember { AppViewModelFactory(app) }
     val authViewModel: AuthViewModel = viewModel(factory = authFactory)
+    val navViewModel: NavViewModel = viewModel()
     val isLoggedIn by authViewModel.isLoggedIn.collectAsState()
+    val route by navViewModel.route.collectAsState()
 
     if (!isLoggedIn) {
         LoginScreen(viewModel = authViewModel, modifier = modifier)
         return
-    }
-
-    var route by remember { mutableStateOf<AppRoute>(AppRoute.Shelf) }
-    var backStack by remember { mutableStateOf<List<AppRoute>>(emptyList()) }
-
-    fun navigate(target: AppRoute) {
-        backStack = backStack + route
-        route = target
-    }
-
-    fun goBack() {
-        val previous = backStack.lastOrNull()
-        if (previous != null) {
-            backStack = backStack.dropLast(1)
-            route = previous
-        } else {
-            route = AppRoute.Shelf
-        }
-    }
-
-    fun goHome(target: AppRoute) {
-        backStack = emptyList()
-        route = target
     }
 
     when (val current = route) {
@@ -71,12 +48,12 @@ fun MovieShelfApp(modifier: Modifier = Modifier) {
             ShelfScreen(
                 viewModel = shelfVm,
                 userEmail = authViewModel.userEmail,
-                onOpenDetail = { id -> navigate(AppRoute.Detail(id)) },
-                onOpenSearch = { goHome(AppRoute.Search) },
-                onOpenShaker = { goHome(AppRoute.Shaker) },
+                onOpenDetail = { id -> navViewModel.navigate(AppRoute.Detail(id)) },
+                onOpenSearch = { navViewModel.goHome(AppRoute.Search) },
+                onOpenShaker = { navViewModel.goHome(AppRoute.Shaker) },
                 onSignOut = {
                     authViewModel.signOut()
-                    goHome(AppRoute.Shelf)
+                    navViewModel.goHome(AppRoute.Shelf)
                 },
                 modifier = modifier
             )
@@ -86,9 +63,10 @@ fun MovieShelfApp(modifier: Modifier = Modifier) {
             val shakerVm: ShakerViewModel = viewModel(factory = authFactory)
             ShakerScreen(
                 viewModel = shakerVm,
-                onBack = { goHome(AppRoute.Shelf) },
-                onOpenShelf = { goHome(AppRoute.Shelf) },
-                onOpenSearch = { goHome(AppRoute.Search) },
+                onBack = { navViewModel.goHome(AppRoute.Shelf) },
+                onOpenShelf = { navViewModel.goHome(AppRoute.Shelf) },
+                onOpenSearch = { navViewModel.goHome(AppRoute.Search) },
+                onOpenDetail = { id -> navViewModel.openDetail(id) },
                 modifier = modifier
             )
         }
@@ -97,11 +75,8 @@ fun MovieShelfApp(modifier: Modifier = Modifier) {
             val searchVm: SearchViewModel = viewModel(factory = authFactory)
             SearchScreen(
                 viewModel = searchVm,
-                onCancel = { goHome(AppRoute.Shelf) },
-                onMovieAdded = { id ->
-                    backStack = emptyList()
-                    route = AppRoute.Detail(id)
-                },
+                onCancel = { navViewModel.goHome(AppRoute.Shelf) },
+                onMovieAdded = { id -> navViewModel.openDetail(id) },
                 modifier = modifier
             )
         }
@@ -116,8 +91,8 @@ fun MovieShelfApp(modifier: Modifier = Modifier) {
             )
             DetailScreen(
                 viewModel = detailVm,
-                onBack = { goBack() },
-                onEdit = { id -> navigate(AppRoute.Edit(id)) },
+                onBack = { navViewModel.goBack() },
+                onEdit = { id -> navViewModel.navigate(AppRoute.Edit(id)) },
                 modifier = modifier
             )
         }
@@ -132,9 +107,9 @@ fun MovieShelfApp(modifier: Modifier = Modifier) {
             )
             EditScreen(
                 viewModel = editVm,
-                onCancel = { goBack() },
-                onSaved = { goBack() },
-                onDeleted = { goHome(AppRoute.Shelf) },
+                onCancel = { navViewModel.goBack() },
+                onSaved = { navViewModel.goBack() },
+                onDeleted = { navViewModel.goHome(AppRoute.Shelf) },
                 modifier = modifier
             )
         }

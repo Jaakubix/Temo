@@ -5,14 +5,29 @@ import androidx.lifecycle.viewModelScope
 import com.movieshelf.app.data.model.MovieStatus
 import com.movieshelf.app.data.model.ShelfMovie
 import com.movieshelf.app.data.repository.ShelfRepository
+import com.movieshelf.app.sensors.LocationProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+sealed class GpsUiState {
+    data object Idle : GpsUiState()
+    data object Loading : GpsUiState()
+    data class Success(
+        val lat: Double,
+        val lng: Double,
+        val label: String?
+    ) : GpsUiState()
+
+    data class Error(val message: String) : GpsUiState()
+    data object NeedsPermission : GpsUiState()
+}
+
 class EditViewModel(
     private val movieId: Long,
-    private val shelfRepository: ShelfRepository
+    private val shelfRepository: ShelfRepository,
+    private val locationProvider: LocationProvider
 ) : ViewModel() {
 
     private val _movie = MutableStateFlow<ShelfMovie?>(null)
@@ -24,10 +39,39 @@ class EditViewModel(
     private val _deleted = MutableStateFlow(false)
     val deleted: StateFlow<Boolean> = _deleted.asStateFlow()
 
+    private val _gpsState = MutableStateFlow<GpsUiState>(GpsUiState.Idle)
+    val gpsState: StateFlow<GpsUiState> = _gpsState.asStateFlow()
+
     init {
         viewModelScope.launch {
             _movie.value = shelfRepository.getById(movieId)
         }
+    }
+
+    /** Wywołanie po kliknięciu „Pobierz GPS” (po sprawdzeniu uprawnień w UI) */
+    fun fetchGps() {
+        if (!locationProvider.hasPermission()) {
+            _gpsState.value = GpsUiState.NeedsPermission
+            return
+        }
+        viewModelScope.launch {
+            _gpsState.value = GpsUiState.Loading
+            val result = locationProvider.getCurrentLocation()
+            _gpsState.value = result.fold(
+                onSuccess = { loc ->
+                    GpsUiState.Success(loc.latitude, loc.longitude, loc.label)
+                },
+                onFailure = { e ->
+                    GpsUiState.Error(
+                        e.message ?: "Nie udało się pobrać lokalizacji."
+                    )
+                }
+            )
+        }
+    }
+
+    fun onPermissionDenied() {
+        _gpsState.value = GpsUiState.Error("Odmówiono dostępu do lokalizacji.")
     }
 
     /**
