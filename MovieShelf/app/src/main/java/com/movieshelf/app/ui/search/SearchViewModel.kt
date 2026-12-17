@@ -26,9 +26,11 @@ class SearchViewModel(
     private val networkMonitor: NetworkMonitor
 ) : ViewModel() {
 
+    /** Tekst wpisany w wyszukiwarkę */
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
+    /** Stan ekranu: pusto, ładowanie, wyniki, błąd albo brak sieci */
     private val _uiState = MutableStateFlow<SearchUiState>(SearchUiState.Idle)
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
@@ -39,10 +41,12 @@ class SearchViewModel(
     private val _addedMovieId = MutableSharedFlow<Long>(extraBufferCapacity = 1)
     val addedMovieId: SharedFlow<Long> = _addedMovieId.asSharedFlow()
 
+    /** Trwające wyszukiwanie. Pozwala je anulować, gdy tekst się zmieni */
     private var searchJob: Job? = null
 
     init {
         viewModelScope.launch {
+            // Gdy internet wróci, ponawiamy przerwane wyszukiwanie
             networkMonitor.connectivityFlow().collect { online ->
                 _isOnline.value = online
                 if (online && _uiState.value is SearchUiState.NoConnection) {
@@ -53,6 +57,7 @@ class SearchViewModel(
         }
     }
 
+    /** KROK 1 (szukanie): wywoływane po każdej zmianie tekstu */
     fun onQueryChange(newQuery: String) {
         _query.value = newQuery
         if (newQuery.isBlank()) {
@@ -63,6 +68,7 @@ class SearchViewModel(
         performSearch(newQuery)
     }
 
+    /** Przycisk „Spróbuj ponownie” */
     fun retry() {
         val q = _query.value
         if (q.isNotBlank()) performSearch(q, debounceMs = 0L)
@@ -71,6 +77,7 @@ class SearchViewModel(
     /** Zapis wyniku TMDb do Room (offline-capable po pobraniu) */
     fun addMovie(movie: Movie) {
         viewModelScope.launch {
+            // KROK 2 (dodanie): wywoływane po kliknięciu filmu na liście
             val id = shelfRepository.addFromTmdb(movie)
             _addedMovieId.emit(id)
         }
@@ -84,13 +91,16 @@ class SearchViewModel(
         }
     }
 
+    /** Właściwe wyszukiwanie. Czeka 400 ms, żeby nie pytać API po każdej literze */
     private fun performSearch(rawQuery: String, debounceMs: Long = 400L) {
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             if (debounceMs > 0) delay(debounceMs)
+            // Tekst zmienił się w trakcie czekania, więc to wyszukiwanie jest nieaktualne
             if (_query.value.trim() != rawQuery.trim()) return@launch
 
             _uiState.value = SearchUiState.Loading
+            // Zamiana wyniku z repozytorium na stan ekranu
             when (val result = movieRepository.searchMovies(rawQuery)) {
                 is ApiResult.Success -> {
                     _uiState.value = if (result.data.isEmpty()) {

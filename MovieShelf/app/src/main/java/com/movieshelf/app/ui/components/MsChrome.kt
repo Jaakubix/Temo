@@ -116,8 +116,10 @@ fun MovieShelfBottomBar(
     }
 }
 
+/** Zakładki dolnego paska */
 enum class BottomTab { SHELF, SHAKER, ADD }
 
+/** Jedna pozycja dolnego paska: symbol i podpis */
 @Composable
 private fun RowScope.BottomItem(
     symbol: String,
@@ -209,6 +211,7 @@ fun AmberFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
+/** Główny przycisk, ciemny */
 @Composable
 fun MsPrimaryButton(
     text: String,
@@ -234,6 +237,7 @@ fun MsPrimaryButton(
     }
 }
 
+/** Przycisk drugorzędny, sama ramka */
 @Composable
 fun MsGhostButton(
     text: String,
@@ -259,6 +263,7 @@ fun MsGhostButton(
     }
 }
 
+/** Przycisk usuwania, czerwony tekst */
 @Composable
 fun MsDangerButton(
     text: String,
@@ -287,6 +292,7 @@ fun MsDangerButton(
 
 private val ColorDangerBorder = Color(0xFFF0C4C0)
 
+/** Duży tytuł ekranu */
 @Composable
 fun ScreenTitle(text: String, modifier: Modifier = Modifier) {
     Text(
@@ -300,6 +306,7 @@ fun ScreenTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** Pionowy odstęp o podanej wysokości */
 @Composable
 fun VerticalSpacer(height: Int) {
     Spacer(modifier = Modifier.height(height.dp))

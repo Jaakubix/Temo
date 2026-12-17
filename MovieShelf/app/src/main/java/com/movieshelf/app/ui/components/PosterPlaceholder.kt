@@ -27,6 +27,7 @@ private val PosterBrushes: List<Brush> = listOf(
     Brush.linearGradient(listOf(Color(0xFF1A365D), Color(0xFF718096), Color(0xFFE2E8F0)))
 )
 
+/** Kolorowy prostokąt w miejscu plakatu, gdy film go nie ma */
 @Composable
 fun PosterPlaceholder(
     styleIndex: Int,

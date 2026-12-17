@@ -17,6 +17,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Od tego miejsca cały wygląd rysuje Jetpack Compose
         setContent {
             MovieShelfTheme {
                 Surface(
@@ -25,6 +26,7 @@ class MainActivity : ComponentActivity() {
                         .safeDrawingPadding(),
                     color = MsBg
                 ) {
+                    // Główny widok: sam wybiera, który ekran pokazać
                     MovieShelfApp()
                 }
             }

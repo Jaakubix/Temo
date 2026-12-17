@@ -21,6 +21,7 @@ private val LightColors = lightColorScheme(
     error = MsDanger
 )
 
+/** Motyw całej aplikacji: kolory i czcionki */
 @Composable
 fun MovieShelfTheme(content: @Composable () -> Unit) {
     MaterialTheme(

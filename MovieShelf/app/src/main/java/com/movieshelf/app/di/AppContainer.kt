@@ -17,6 +17,7 @@ class AppContainer(context: Context) {
 
     private val appContext = context.applicationContext
 
+    // by lazy = obiekt powstaje dopiero przy pierwszym użyciu
     val networkMonitor: NetworkMonitor by lazy {
         NetworkMonitor(appContext)
     }
@@ -25,18 +26,22 @@ class AppContainer(context: Context) {
         MovieDatabase.getInstance(appContext)
     }
 
+    /** Półka zapisana w telefonie (Room) */
     val shelfRepository: ShelfRepository by lazy {
-        ShelfRepository(database.movieDao())
+        ShelfRepository(database.movieDao(), authRepository)
     }
 
+    /** Filmy z internetu (TMDb) */
     val movieRepository: MovieRepository by lazy {
         MovieRepository(networkMonitor = networkMonitor)
     }
 
+    /** Logowanie (Firebase) */
     val authRepository: AuthRepository by lazy {
         AuthRepository()
     }
 
+    /** Lokalizacja (GPS) */
     val locationProvider: LocationProvider by lazy {
         LocationProvider(appContext)
     }

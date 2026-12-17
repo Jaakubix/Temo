@@ -83,6 +83,7 @@ fun ShelfMovieRow(
     }
 }
 
+/** Plakat filmu z internetu (Coil), a gdy go brak, kolorowy gradient */
 @Composable
 fun ShelfPoster(
     movie: ShelfMovie,

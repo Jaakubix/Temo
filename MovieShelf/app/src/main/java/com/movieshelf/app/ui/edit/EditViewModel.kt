@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/** Stany pobierania lokalizacji */
 sealed class GpsUiState {
     data object Idle : GpsUiState()
     data object Loading : GpsUiState()
@@ -24,6 +25,7 @@ sealed class GpsUiState {
     data object NeedsPermission : GpsUiState()
 }
 
+/** Logika ekranu edycji: zapis, usuwanie i GPS */
 class EditViewModel(
     private val movieId: Long,
     private val shelfRepository: ShelfRepository,
@@ -33,9 +35,11 @@ class EditViewModel(
     private val _movie = MutableStateFlow<ShelfMovie?>(null)
     val movie: StateFlow<ShelfMovie?> = _movie.asStateFlow()
 
+    /** true = zapisano, ekran może się zamknąć */
     private val _saved = MutableStateFlow(false)
     val saved: StateFlow<Boolean> = _saved.asStateFlow()
 
+    /** true = usunięto, wracamy na półkę */
     private val _deleted = MutableStateFlow(false)
     val deleted: StateFlow<Boolean> = _deleted.asStateFlow()
 
@@ -44,6 +48,7 @@ class EditViewModel(
 
     init {
         viewModelScope.launch {
+            // Jednorazowe wczytanie filmu do formularza
             _movie.value = shelfRepository.getById(movieId)
         }
     }
@@ -70,11 +75,13 @@ class EditViewModel(
         }
     }
 
+    /** Nie udzielono zgody na lokalizację */
     fun onPermissionDenied() {
         _gpsState.value = GpsUiState.Error("Odmówiono dostępu do lokalizacji.")
     }
 
     /**
+     * KROK 5: zapisuje formularz w bazie.
      * @param statusIndex 0 = Do obejrzenia, 1 = Obejrzany, 2 = Ulubiony
      */
     fun save(
@@ -91,6 +98,7 @@ class EditViewModel(
                 status = MovieStatus.WATCHED,
                 isFavorite = false
             )
+            // „Ulubiony” nie zmienia statusu, tylko zaznacza serduszko
             2 -> current.copy(isFavorite = true)
             else -> current.copy(
                 status = MovieStatus.WATCHLIST,
@@ -98,6 +106,7 @@ class EditViewModel(
             )
         }.copy(
             rating = rating,
+            // Puste pole zapisujemy jako null, czyli brak wartości
             note = note.ifBlank { null },
             locationLabel = locationLabel.ifBlank { null },
             locationLat = lat,
@@ -110,6 +119,7 @@ class EditViewModel(
         }
     }
 
+    /** KROK 5: usuwa film z półki */
     fun delete() {
         viewModelScope.launch {
             shelfRepository.delete(movieId)

@@ -32,6 +32,7 @@ class LocationProvider(private val context: Context) {
 
     private val fused = LocationServices.getFusedLocationProviderClient(context)
 
+    /** Czy mamy zgodę na lokalizację (dokładną lub przybliżoną) */
     fun hasPermission(): Boolean {
         val fine = ContextCompat.checkSelfPermission(
             context,
@@ -65,6 +66,7 @@ class LocationProvider(private val context: Context) {
             if (location == null) {
                 Result.failure(IllegalStateException("Nie udało się pobrać lokalizacji. Sprawdź GPS / lokalizację emulatora."))
             } else {
+                // Zamiana współrzędnych na nazwę miejsca
                 val label = reverseGeocode(location.latitude, location.longitude)
                 Result.success(
                     DeviceLocation(
@@ -85,6 +87,7 @@ class LocationProvider(private val context: Context) {
             runCatching {
                 if (!Geocoder.isPresent()) return@runCatching null
                 val geocoder = Geocoder(context, Locale.getDefault())
+                // Android 13+ oddaje adres przez callback, starsze wersje od razu
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     suspendCancellableCoroutine { cont ->
                         geocoder.getFromLocation(lat, lng, 1) { addresses ->
@@ -100,6 +103,7 @@ class LocationProvider(private val context: Context) {
             }.getOrNull()
         }
 
+    /** Skleja ulicę i miasto, np. „Długa · Gdańsk” */
     private fun formatAddress(street: String?, city: String?, region: String?): String? {
         val parts = listOfNotNull(
             street?.takeIf { it.isNotBlank() },

@@ -12,17 +12,21 @@ import kotlinx.coroutines.flow.update
  */
 class NavViewModel : ViewModel() {
 
+    /** Ekran, który widać teraz. Na początku półka */
     private val _route = MutableStateFlow<AppRoute>(AppRoute.Shelf)
     val route: StateFlow<AppRoute> = _route.asStateFlow()
 
+    /** Poprzednie ekrany, potrzebne do przycisku „Wróć” */
     private val _backStack = MutableStateFlow<List<AppRoute>>(emptyList())
     val backStack: StateFlow<List<AppRoute>> = _backStack.asStateFlow()
 
+    /** Otwiera nowy ekran i zapamiętuje obecny */
     fun navigate(target: AppRoute) {
         _backStack.update { it + _route.value }
         _route.value = target
     }
 
+    /** Wraca do poprzedniego ekranu, a gdy go nie ma, to na półkę */
     fun goBack() {
         val stack = _backStack.value
         val previous = stack.lastOrNull()
@@ -34,11 +38,13 @@ class NavViewModel : ViewModel() {
         }
     }
 
+    /** Otwiera ekran i czyści historię (np. kliknięcie w dolnym pasku) */
     fun goHome(target: AppRoute) {
         _backStack.value = emptyList()
         _route.value = target
     }
 
+    /** Otwiera szczegóły filmu tuż po dodaniu. „Wróć” prowadzi wtedy na półkę */
     fun openDetail(id: Long) {
         _backStack.value = emptyList()
         _route.value = AppRoute.Detail(id)

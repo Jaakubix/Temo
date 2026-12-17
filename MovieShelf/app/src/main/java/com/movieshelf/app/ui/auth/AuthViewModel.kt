@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** Stany ekranu logowania */
 sealed class AuthUiState {
     data object Idle : AuthUiState()
     data object Loading : AuthUiState()
@@ -20,6 +21,7 @@ sealed class AuthUiState {
     data class Error(val message: String) : AuthUiState()
 }
 
+/** Logowanie, rejestracja i tryb gościa */
 class AuthViewModel(
     private val authRepository: AuthRepository,
     private val networkMonitor: NetworkMonitor
@@ -45,16 +47,23 @@ class AuthViewModel(
     private val _uiState = MutableStateFlow<AuthUiState>(AuthUiState.Idle)
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
+    /** Podpis pokazywany na półce: e-mail albo „Gość” */
     val userEmail: String?
         get() = when {
             _guestMode.value -> "Gość (offline)"
             else -> authRepository.currentUser?.email
         }
 
+    /** Id właściciela półki: konto albo gość */
+    val ownerId: String
+        get() = authRepository.ownerId
+
+    /** Logowanie na istniejące konto */
     fun signIn(email: String, password: String) {
         submit(email, password, register = false)
     }
 
+    /** Założenie nowego konta */
     fun register(email: String, password: String) {
         submit(email, password, register = true)
     }
@@ -65,19 +74,23 @@ class AuthViewModel(
         _uiState.value = AuthUiState.Success
     }
 
+    /** Wylogowanie, wyłącza też tryb gościa */
     fun signOut() {
         _guestMode.value = false
         authRepository.signOut()
         _uiState.value = AuthUiState.Idle
     }
 
+    /** Chowa komunikat błędu, gdy zmienia się tekst w polu */
     fun clearError() {
         if (_uiState.value is AuthUiState.Error) {
             _uiState.value = AuthUiState.Idle
         }
     }
 
+    /** Wspólna część logowania i rejestracji */
     private fun submit(email: String, password: String, register: Boolean) {
+        // Sprawdzamy dane przed wysłaniem do Firebase
         if (email.isBlank() || password.length < 6) {
             _uiState.value = AuthUiState.Error("Podaj e-mail i hasło (min. 6 znaków).")
             return
@@ -104,6 +117,7 @@ class AuthViewModel(
         }
     }
 
+    /** Zamienia błąd Firebase na komunikat po polsku */
     private fun mapAuthError(t: Throwable): String {
         val raw = t.message.orEmpty()
         return when {

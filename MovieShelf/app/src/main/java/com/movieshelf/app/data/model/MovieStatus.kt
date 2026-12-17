@@ -6,10 +6,13 @@ package com.movieshelf.app.data.model
  * jednocześnie „obejrzany” i „ulubiony”.
  */
 enum class MovieStatus {
+    /** Do obejrzenia */
     WATCHLIST,
+    /** Obejrzany */
     WATCHED
 }
 
+/** Nazwa statusu po polsku, do pokazania na ekranie */
 fun MovieStatus.toChipLabel(): String = when (this) {
     MovieStatus.WATCHLIST -> "Do obejrzenia"
     MovieStatus.WATCHED -> "Obejrzany"

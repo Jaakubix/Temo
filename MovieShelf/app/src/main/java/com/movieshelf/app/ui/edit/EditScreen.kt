@@ -57,6 +57,7 @@ import com.movieshelf.app.ui.theme.MsTealSoft
 import com.movieshelf.app.ui.theme.Outfit
 import com.movieshelf.app.ui.theme.SpaceGrotesk
 
+/** Edycja filmu: status, ocena, notatka, miejsce seansu i usuwanie */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditScreen(
@@ -71,9 +72,11 @@ fun EditScreen(
     val deleted by viewModel.deleted.collectAsState()
     val gpsState by viewModel.gpsState.collectAsState()
 
+    // Po udanym zapisie lub usunięciu zamykamy ekran
     LaunchedEffect(saved) { if (saved) onSaved() }
     LaunchedEffect(deleted) { if (deleted) onDeleted() }
 
+    // Film jeszcze się wczytuje z bazy
     if (movie == null) {
         Column(
             modifier = modifier.fillMaxSize().background(MsBg),
@@ -87,6 +90,7 @@ fun EditScreen(
 
     val m = movie!!
     val statuses = listOf("Do obejrzenia", "Obejrzany", "Ulubiony")
+    // Pola formularza (jak useState). Trafiają do bazy dopiero po kliknięciu „Zapisz”
     var statusIndex by remember(m.id) {
         mutableIntStateOf(
             when {
@@ -96,6 +100,7 @@ fun EditScreen(
             }
         )
     }
+    // Film bez oceny zaczyna od 3
     var rating by remember(m.id) {
         mutableFloatStateOf(m.rating.coerceIn(1f, 5f).takeIf { m.rating > 0 } ?: 3f)
     }
@@ -113,6 +118,7 @@ fun EditScreen(
         )
     }
 
+    // Systemowe okno z pytaniem o dostęp do lokalizacji
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
@@ -168,6 +174,7 @@ fun EditScreen(
             MsTextButton(
                 text = "Zapisz",
                 onClick = {
+                    // KROK 5: zapis całego formularza
                     viewModel.save(statusIndex, rating, note, placeLabel, lat, lng)
                 },
                 accent = true
@@ -209,6 +216,7 @@ fun EditScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
         FieldLabel("Ocena (1–5)  ·  ${rating.toInt()}")
+        // Suwak oceny od 1 do 5
         Slider(
             value = rating,
             onValueChange = { rating = it },
@@ -260,6 +268,7 @@ fun EditScreen(
                     color = if (gpsState is GpsUiState.Error) MsDanger else MsInkSoft
                 )
             }
+            // W trakcie pobierania lokalizacji kółko zamiast przycisku
             if (gpsState is GpsUiState.Loading) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(28.dp),
@@ -296,10 +305,12 @@ fun EditScreen(
         )
 
         Spacer(modifier = Modifier.height(18.dp))
+        // KROK 5: usunięcie filmu, od razu i bez pytania o potwierdzenie
         MsDangerButton(text = "Usuń z półki", onClick = viewModel::delete)
     }
 }
 
+/** Podpis nad polem formularza */
 @Composable
 private fun FieldLabel(text: String) {
     Text(
@@ -311,6 +322,7 @@ private fun FieldLabel(text: String) {
     )
 }
 
+/** Wspólne kolory pól tekstowych */
 @Composable
 private fun textFieldColors() = TextFieldDefaults.colors(
     focusedContainerColor = MsBgElevated,

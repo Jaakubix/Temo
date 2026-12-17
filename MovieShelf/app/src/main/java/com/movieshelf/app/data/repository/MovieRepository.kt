@@ -31,12 +31,14 @@ class MovieRepository(
             return ApiResult.Success(emptyList())
         }
 
+        // KROK 1 (szukanie): tu idzie zapytanie do internetu
         return safeApiCall {
             val response = api.searchMovies(
                 apiKey = requireApiKey(),
                 query = trimmed,
                 page = page
             )
+            // Film z API (DTO) zamieniamy na nasz model Movie
             response.results.map { it.toMovie() }
         }
     }
@@ -59,6 +61,7 @@ class MovieRepository(
         }
     }
 
+    /** Pobiera klucz TMDb. Pochodzi z pliku local.properties */
     private fun requireApiKey(): String {
         val key = BuildConfig.TMDB_API_KEY
         if (key.isBlank()) {
@@ -105,6 +108,7 @@ class MovieRepository(
         }
     }
 
+    /** Zamienia kod błędu HTTP na zrozumiały komunikat */
     private fun mapHttpError(code: Int): String = when (code) {
         401 -> "Nieprawidłowy klucz API TMDb (401)."
         404 -> "Nie znaleziono zasobu (404)."

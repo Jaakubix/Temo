@@ -24,6 +24,7 @@ object TmdbGenres {
         10770 to "TV"
     )
 
+    /** Nazwa pierwszego znanego gatunku, a gdy żadnego nie znamy, „Film” */
     fun label(ids: List<Int>): String =
         ids.firstNotNullOfOrNull { map[it] } ?: "Film"
 }

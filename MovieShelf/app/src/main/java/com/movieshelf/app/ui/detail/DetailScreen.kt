@@ -42,6 +42,7 @@ import com.movieshelf.app.ui.theme.MsTealSoft
 import com.movieshelf.app.ui.theme.Outfit
 import com.movieshelf.app.ui.theme.SpaceGrotesk
 
+/** Szczegóły jednego filmu: opis, ocena, notatka, miejsce seansu i przyciski */
 @Composable
 fun DetailScreen(
     viewModel: DetailViewModel,
@@ -51,6 +52,7 @@ fun DetailScreen(
 ) {
     val movie by viewModel.movie.collectAsState()
 
+    // Film jeszcze się wczytuje z bazy
     if (movie == null) {
         Column(
             modifier = modifier
@@ -110,6 +112,7 @@ fun DetailScreen(
                     color = MsInkSoft
                 )
                 Spacer(modifier = Modifier.height(8.dp))
+                // Ocena rysowana gwiazdkami: pełne i puste, razem 5
                 val filled = m.rating.toInt().coerceIn(0, 5)
                 Text(
                     text = "★".repeat(filled) + "☆".repeat(5 - filled) +
@@ -132,6 +135,7 @@ fun DetailScreen(
         )
         Spacer(modifier = Modifier.height(10.dp))
 
+        // Miejsce seansu widać tylko wtedy, gdy ma nazwę
         if (!m.locationLabel.isNullOrBlank()) {
             Column(
                 modifier = Modifier
@@ -169,11 +173,13 @@ fun DetailScreen(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
+        // KROK 4: oznaczenie filmu jako obejrzany
         MsPrimaryButton(
             text = if (m.status == MovieStatus.WATCHED) "Obejrzany ✓" else "Oznacz jako obejrzany",
             onClick = viewModel::markWatched
         )
         Spacer(modifier = Modifier.height(8.dp))
+        // KROK 4: dodanie do ulubionych lub usunięcie z nich
         MsGhostButton(
             text = if (m.isFavorite) "♥ Ulubione" else "♡ Dodaj do ulubionych",
             onClick = viewModel::toggleFavorite
@@ -181,6 +187,7 @@ fun DetailScreen(
     }
 }
 
+/** Ramka z tytułem i tekstem (Opis, Notatka) */
 @Composable
 private fun InfoPanel(title: String, body: String, italic: Boolean = false) {
     Column(

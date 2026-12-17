@@ -20,6 +20,7 @@ class AppViewModelFactory(
 
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        // Każdy ViewModel dostaje tylko te repozytoria, których potrzebuje
         val c = app.container
         return when {
             modelClass.isAssignableFrom(AuthViewModel::class.java) ->

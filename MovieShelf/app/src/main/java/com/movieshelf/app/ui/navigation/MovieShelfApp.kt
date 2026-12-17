@@ -32,19 +32,25 @@ fun MovieShelfApp(modifier: Modifier = Modifier) {
     val authFactory = remember { AppViewModelFactory(app) }
     val authViewModel: AuthViewModel = viewModel(factory = authFactory)
     val navViewModel: NavViewModel = viewModel()
+    // Gdy te wartości się zmienią, Compose sam odświeży widok
     val isLoggedIn by authViewModel.isLoggedIn.collectAsState()
     val route by navViewModel.route.collectAsState()
 
+    // Bez zalogowania (lub trybu gościa) widać tylko ekran logowania
     if (!isLoggedIn) {
         LoginScreen(viewModel = authViewModel, modifier = modifier)
         return
     }
 
+    // Klucz z id konta: po zmianie konta powstają nowe ViewModele, bez danych poprzedniego
+    val ownerId = authViewModel.ownerId
+
+    // Wybór ekranu na podstawie aktualnej trasy
     when (val current = route) {
         AppRoute.Login -> LoginScreen(viewModel = authViewModel, modifier = modifier)
 
         AppRoute.Shelf -> {
-            val shelfVm: ShelfViewModel = viewModel(factory = authFactory)
+            val shelfVm: ShelfViewModel = viewModel(key = "shelf-$ownerId", factory = authFactory)
             ShelfScreen(
                 viewModel = shelfVm,
                 userEmail = authViewModel.userEmail,
@@ -60,7 +66,7 @@ fun MovieShelfApp(modifier: Modifier = Modifier) {
         }
 
         AppRoute.Shaker -> {
-            val shakerVm: ShakerViewModel = viewModel(factory = authFactory)
+            val shakerVm: ShakerViewModel = viewModel(key = "shaker-$ownerId", factory = authFactory)
             ShakerScreen(
                 viewModel = shakerVm,
                 onBack = { navViewModel.goHome(AppRoute.Shelf) },
@@ -72,7 +78,7 @@ fun MovieShelfApp(modifier: Modifier = Modifier) {
         }
 
         AppRoute.Search -> {
-            val searchVm: SearchViewModel = viewModel(factory = authFactory)
+            val searchVm: SearchViewModel = viewModel(key = "search-$ownerId", factory = authFactory)
             SearchScreen(
                 viewModel = searchVm,
                 onCancel = { navViewModel.goHome(AppRoute.Shelf) },
@@ -82,6 +88,7 @@ fun MovieShelfApp(modifier: Modifier = Modifier) {
         }
 
         is AppRoute.Detail -> {
+            // Osobny ViewModel dla każdego filmu (klucz zawiera id)
             val detailFactory = remember(current.movieId) {
                 AppViewModelFactory(app, current.movieId)
             }

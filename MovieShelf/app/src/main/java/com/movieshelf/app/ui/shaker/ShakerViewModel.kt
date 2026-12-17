@@ -37,6 +37,7 @@ class ShakerViewModel(
     private val _uiState = MutableStateFlow<ShakerUiState>(ShakerUiState.Idle)
     val uiState: StateFlow<ShakerUiState> = _uiState.asStateFlow()
 
+    /** Czy wylosowany film jest już dodany na półkę */
     private val _addedToShelf = MutableStateFlow(false)
     val addedToShelf: StateFlow<Boolean> = _addedToShelf.asStateFlow()
 
@@ -44,9 +45,11 @@ class ShakerViewModel(
     private val _addedMovieId = MutableSharedFlow<Long>(extraBufferCapacity = 1)
     val addedMovieId: SharedFlow<Long> = _addedMovieId.asSharedFlow()
 
+    /** Sygnał dla ekranu, żeby pokazał animację */
     private val _shakeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val shakeEvents: SharedFlow<Unit> = _shakeEvents.asSharedFlow()
 
+    /** Po wykryciu potrząśnięcia wysyła sygnał i losuje film */
     private val shakeDetector = ShakeDetector(application) {
         viewModelScope.launch {
             _shakeEvents.emit(Unit)
@@ -57,10 +60,12 @@ class ShakerViewModel(
     val accelerometerAvailable: Boolean
         get() = shakeDetector.isAvailable
 
+    /** Włącza akcelerometr (wejście na ekran) */
     fun startListening() {
         shakeDetector.start()
     }
 
+    /** Wyłącza akcelerometr (wyjście z ekranu), oszczędza baterię */
     fun stopListening() {
         shakeDetector.stop()
     }

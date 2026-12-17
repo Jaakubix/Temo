@@ -89,6 +89,7 @@ fun MovieSearchRow(
     }
 }
 
+/** Mały plakat w wynikach wyszukiwania, a gdy go brak, kreska */
 @Composable
 private fun PosterThumb(posterUrl: String?) {
     val shape = RoundedCornerShape(10.dp)

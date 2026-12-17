@@ -62,9 +62,12 @@ fun ShelfScreen(
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Stan ekranu (jak useState): numer wybranej zakładki
     var tabIndex by remember { mutableIntStateOf(0) }
+    // Dane z ViewModelu: zmiana w bazie sama odświeża listę
     val allMovies by viewModel.movies.collectAsState()
     val isOnline by viewModel.isOnline.collectAsState()
+    // KROK 3 (półka): przeliczane tylko po zmianie zakładki lub listy filmów
     val filtered = remember(tabIndex, allMovies) {
         viewModel.filter(tabIndex, allMovies)
     }
@@ -133,9 +136,11 @@ fun ShelfScreen(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
+            // Kliknięcie zakładki zmienia tabIndex
             ShelfTabs(selectedIndex = tabIndex, onSelect = { tabIndex = it })
             Spacer(modifier = Modifier.height(14.dp))
 
+            // Pusta zakładka pokazuje podpowiedź, w przeciwnym razie listę filmów
             if (filtered.isEmpty()) {
                 Text(
                     text = when (tabIndex) {
@@ -153,6 +158,7 @@ fun ShelfScreen(
                     fontWeight = FontWeight.Medium
                 )
             } else {
+                // LazyColumn rysuje tylko widoczne wiersze
                 LazyColumn(
                     modifier = Modifier
                         .weight(1f)
@@ -170,6 +176,7 @@ fun ShelfScreen(
             }
         }
 
+        // Pływający przycisk „+” otwiera wyszukiwarkę
         AmberFab(
             onClick = onOpenSearch,
             modifier = Modifier

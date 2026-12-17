@@ -1,5 +1,6 @@
 package com.movieshelf.app.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -15,7 +16,9 @@ import com.movieshelf.app.data.model.ShelfMovie
     indices = [Index(value = ["tmdbId"], unique = false)]
 )
 data class MovieEntity(
+    /** Klucz główny, Room nadaje go sam */
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Numer filmu w TMDb. null = film dodany ręcznie */
     val tmdbId: Int? = null,
     val title: String,
     val overview: String,
@@ -30,9 +33,15 @@ data class MovieEntity(
     val locationLabel: String?,
     val locationLat: Double?,
     val locationLng: Double?,
-    val updatedAt: Long
+    val updatedAt: Long,
+    /** Czyj to film: id konta z Firebase albo [GUEST_ID] dla gościa */
+    @ColumnInfo(defaultValue = GUEST_ID) val ownerId: String
 )
 
+/** Właściciel filmów dodanych w trybie gościa */
+const val GUEST_ID = "guest"
+
+/** Wiersz z bazy → film używany w aplikacji */
 fun MovieEntity.toShelfMovie(): ShelfMovie = ShelfMovie(
     id = id,
     tmdbId = tmdbId,
@@ -41,6 +50,7 @@ fun MovieEntity.toShelfMovie(): ShelfMovie = ShelfMovie(
     posterPath = posterPath,
     year = year,
     genre = genre,
+    // Nieznany status w bazie traktujemy jako „Do obejrzenia”
     status = runCatching { MovieStatus.valueOf(status) }.getOrDefault(MovieStatus.WATCHLIST),
     isFavorite = isFavorite,
     rating = rating,
@@ -51,7 +61,8 @@ fun MovieEntity.toShelfMovie(): ShelfMovie = ShelfMovie(
     updatedAt = updatedAt
 )
 
-fun ShelfMovie.toEntity(): MovieEntity = MovieEntity(
+/** Film używany w aplikacji → wiersz do zapisania w bazie, razem z właścicielem */
+fun ShelfMovie.toEntity(ownerId: String): MovieEntity = MovieEntity(
     id = id,
     tmdbId = tmdbId,
     title = title,
@@ -66,5 +77,6 @@ fun ShelfMovie.toEntity(): MovieEntity = MovieEntity(
     locationLabel = locationLabel,
     locationLat = locationLat,
     locationLng = locationLng,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    ownerId = ownerId
 )

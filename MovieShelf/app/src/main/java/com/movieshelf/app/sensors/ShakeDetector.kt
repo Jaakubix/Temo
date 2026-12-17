@@ -28,6 +28,7 @@ class ShakeDetector(
     private val jerkThreshold = 1.2f
     /** Odchylenie od grawitacji (~9.8) */
     private val gravityDeltaThreshold = 1.0f
+    /** Minimalna przerwa między potrząśnięciami (0,9 s) */
     private val cooldownMs = 900L
     private var lastShakeAt = 0L
 
@@ -39,6 +40,7 @@ class ShakeDetector(
     val isAvailable: Boolean
         get() = accelerometer != null
 
+    /** Zaczyna odczytywać akcelerometr */
     fun start() {
         val sensor = accelerometer
         if (sensor == null) {
@@ -50,12 +52,14 @@ class ShakeDetector(
         Log.d(TAG, "Akcelerometr nasłuchuje")
     }
 
+    /** Przestaje odczytywać akcelerometr */
     fun stop() {
         sensorManager.unregisterListener(this)
         hasLast = false
         Log.d(TAG, "Akcelerometr zatrzymany")
     }
 
+    /** System wywołuje tę funkcję przy każdym odczycie czujnika */
     override fun onSensorChanged(event: SensorEvent?) {
         val values = event?.values ?: return
         if (values.size < 3) return
@@ -63,9 +67,11 @@ class ShakeDetector(
         val x = values[0]
         val y = values[1]
         val z = values[2]
+        // Łączna siła ze wszystkich trzech osi
         val gForce = sqrt(x * x + y * y + z * z)
         val fromGravity = abs(gForce - SensorManager.GRAVITY_EARTH)
 
+        // Jak bardzo odczyt zmienił się od poprzedniego
         val jerk = if (hasLast) {
             abs(x - lastX) + abs(y - lastY) + abs(z - lastZ)
         } else {
@@ -76,9 +82,11 @@ class ShakeDetector(
         lastZ = z
         hasLast = true
 
+        // Za słaby ruch, to nie potrząśnięcie
         if (fromGravity < gravityDeltaThreshold && jerk < jerkThreshold) return
 
         val now = System.currentTimeMillis()
+        // Za wcześnie po poprzednim potrząśnięciu
         if (now - lastShakeAt < cooldownMs) return
         lastShakeAt = now
 

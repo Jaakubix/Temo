@@ -23,6 +23,7 @@ val Outfit = FontFamily(
     Font(R.font.outfit_bold, FontWeight.Bold)
 )
 
+/** Style tekstów: nagłówki, tytuły, treść i podpisy */
 val MovieShelfTypography = Typography(
     headlineLarge = TextStyle(
         fontFamily = SpaceGrotesk,

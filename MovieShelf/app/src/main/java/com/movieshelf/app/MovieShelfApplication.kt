@@ -14,6 +14,7 @@ class MovieShelfApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Tworzone raz, przy starcie aplikacji
         container = AppContainer(this)
     }
 }

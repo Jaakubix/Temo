@@ -19,12 +19,15 @@ class ShelfViewModel(
     networkMonitor: NetworkMonitor
 ) : ViewModel() {
 
+    /** KROK 3 (półka): aktualna lista wszystkich filmów z bazy */
     val movies: StateFlow<List<ShelfMovie>> = shelfRepository.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Czy jest internet */
     val isOnline: StateFlow<Boolean> = networkMonitor.connectivityFlow()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), networkMonitor.isOnline())
 
+    /** Wybiera filmy do zakładki: 0 = Do obejrzenia, 1 = Obejrzane, 2 = Ulubione */
     fun filter(tabIndex: Int, all: List<ShelfMovie>): List<ShelfMovie> = when (tabIndex) {
         1 -> all.filter { it.status == MovieStatus.WATCHED }
         2 -> all.filter { it.isFavorite }

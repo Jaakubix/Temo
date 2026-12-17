@@ -80,20 +80,24 @@ fun ShakerScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val addedToShelf by viewModel.addedToShelf.collectAsState()
+    // Przesunięcie kuli w animacji potrząsania
     val shakeOffset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
 
+    // Akcelerometr działa tylko, gdy ten ekran jest otwarty (jak useEffect z return)
     DisposableEffect(Unit) {
         viewModel.startListening()
         onDispose { viewModel.stopListening() }
     }
 
     LaunchedEffect(Unit) {
+        // Po dodaniu na półkę otwiera szczegóły filmu
         viewModel.addedMovieId.collect { id ->
             onOpenDetail(id)
         }
     }
 
+    // Delikatne pulsowanie kuli
     val pulse = rememberInfiniteTransition(label = "orbPulse")
     val pulseScale by pulse.animateFloat(
         initialValue = 1f,
@@ -102,6 +106,7 @@ fun ShakerScreen(
         label = "pulseScale"
     )
 
+    // Kula przesuwa się kilka razy w lewo i w prawo
     fun playShakeAnimation() {
         scope.launch {
             repeat(4) { i ->
@@ -111,12 +116,14 @@ fun ShakerScreen(
         }
     }
 
+    // Losowanie po kliknięciu kuli lub przycisku
     fun runShake() {
         playShakeAnimation()
         viewModel.shake()
     }
 
     LaunchedEffect(Unit) {
+        // Potrząśnięcie telefonem: ViewModel już losuje, tu tylko animacja
         viewModel.shakeEvents.collect {
             playShakeAnimation()
         }
@@ -197,6 +204,7 @@ fun ShakerScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
+            // Wynik losowania: ładowanie, film, błąd albo brak sieci
             when (val state = uiState) {
                 ShakerUiState.Idle -> Unit
 
@@ -273,6 +281,7 @@ fun ShakerScreen(
     }
 }
 
+/** Karta z wylosowanym filmem */
 @Composable
 private fun PickedMovieCard(movie: Movie) {
     Row(

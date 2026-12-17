@@ -45,8 +45,10 @@ fun LoginScreen(
     viewModel: AuthViewModel,
     modifier: Modifier = Modifier
 ) {
+    // Stan formularza (jak useState w React)
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    // false = logowanie, true = rejestracja
     var isRegister by remember { mutableStateOf(false) }
     val uiState by viewModel.uiState.collectAsState()
 
@@ -85,6 +87,7 @@ fun LoginScreen(
             isPassword = true
         )
 
+        // Komunikat błędu, jeśli logowanie się nie udało
         val error = (uiState as? AuthUiState.Error)?.message
         if (error != null) {
             Spacer(modifier = Modifier.height(12.dp))
@@ -98,6 +101,7 @@ fun LoginScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
+        // Podczas logowania kółko zamiast przycisków
         if (uiState is AuthUiState.Loading) {
             CircularProgressIndicator(color = MsAmber)
         } else {
@@ -126,6 +130,7 @@ fun LoginScreen(
     }
 }
 
+/** Pole tekstowe dla e-maila i hasła */
 @Composable
 private fun AuthField(
     value: String,

@@ -52,6 +52,7 @@ import com.movieshelf.app.ui.theme.MsTeal
 import com.movieshelf.app.ui.theme.MsTealSoft
 import com.movieshelf.app.ui.theme.Outfit
 
+/** Ekran „Dodaj film”: wyszukiwarka i lista wyników z TMDb */
 @Composable
 fun SearchScreen(
     viewModel: SearchViewModel,
@@ -64,6 +65,7 @@ fun SearchScreen(
     val isOnline by viewModel.isOnline.collectAsState()
     val focusManager = LocalFocusManager.current
 
+    // Działa jak useEffect z []: po dodaniu filmu przechodzi do jego szczegółów
     LaunchedEffect(Unit) {
         viewModel.addedMovieId.collect { id ->
             onMovieAdded(id)
@@ -97,6 +99,7 @@ fun SearchScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // KROK 1 (szukanie): każda zmiana tekstu wywołuje onQueryChange() w ViewModelu
         OutlinedTextField(
             value = query,
             onValueChange = viewModel::onQueryChange,
@@ -121,6 +124,7 @@ fun SearchScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
+        // Wygląd zależy od stanu wyszukiwania
         when (val state = uiState) {
             SearchUiState.Idle -> {
                 Text(
@@ -142,6 +146,7 @@ fun SearchScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 12.dp)
                 ) {
+                    // KROK 2 (dodanie): kliknięcie filmu wywołuje addMovie()
                     items(state.movies, key = { it.tmdbId }) { movie ->
                         MovieSearchRow(
                             movie = movie,
@@ -182,6 +187,7 @@ fun SearchScreen(
     }
 }
 
+/** Pasek z informacją o braku internetu */
 @Composable
 private fun OfflineBanner() {
     Row(

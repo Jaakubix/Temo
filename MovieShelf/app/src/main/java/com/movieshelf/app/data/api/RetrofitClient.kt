@@ -19,6 +19,7 @@ object RetrofitClient {
         level = HttpLoggingInterceptor.Level.BASIC
     }
 
+    /** OkHttp wysyła zapytania. Tu ustawiamy, jak długo czekać na odpowiedź */
     private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
@@ -26,6 +27,7 @@ object RetrofitClient {
         .addInterceptor(loggingInterceptor)
         .build()
 
+    /** Retrofit zamienia interfejs [TmdbApiService] na zapytania, a Gson JSON na obiekty */
     private val retrofit: Retrofit = Retrofit.Builder()
         .baseUrl(BASE_URL)
         .client(okHttpClient)

@@ -21,6 +21,7 @@ data class ShelfMovie(
     val locationLng: Double? = null,
     val updatedAt: Long = System.currentTimeMillis()
 ) {
+    /** Tekst na karcie filmu, np. „Ulubiony · Obejrzany” */
     val statusLabel: String
         get() = when {
             isFavorite && status == MovieStatus.WATCHED -> "Ulubiony · Obejrzany"
@@ -53,5 +54,6 @@ fun Movie.toShelfMovie(
     year = year,
     genre = TmdbGenres.label(genreIds),
     status = status,
+    // Ocena TMDb jest w skali 0–10, u nas 0–5, dlatego dzielimy przez 2
     rating = voteAverage?.let { (it / 2.0).toFloat().coerceIn(0f, 5f) } ?: 0f
 )
